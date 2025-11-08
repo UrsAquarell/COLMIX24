@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Farbmixer – Edit (PWA)</title>
+<meta name="theme-color" content="#0f172a" />
+<link rel="manifest" href="manifest.json" /><link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<style>
+  :root { --gap:14px; --radius:16px; --shadow:0 6px 18px rgba(0,0,0,.08); --border:1px solid rgba(0,0,0,.08); --bg:#fafafa; --text:#111827; --card:#fff; --muted:#6b7280; --accent:#2563eb; --accent-weak:rgba(37,99,235,.1); --danger:#b91c1c; }
+  [data-theme="dark"] { --bg:#0f172a; --text:#f1f5f9; --card:#1e293b; --border:1px solid rgba(255,255,255,.12); --muted:#94a3b8; --accent-weak:rgba(37,99,235,.22); }
+  *{box-sizing:border-box} body{font-family:-apple-system,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:24px}
+  h1{font-size:22px;margin:0 0 16px;text-align:center} .app{max-width:1100px;margin:0 auto;display:grid;gap:var(--gap)}
+  .toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .toggle-dark{background:var(--card);border:var(--border);border-radius:999px;padding:8px 12px;display:flex;gap:8px;align-items:center;cursor:pointer} .toggle-dark .ico{font-size:18px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 14px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+  .btn.secondary{background:transparent;color:var(--text);border:var(--border)} .btn.ghost{background:transparent;color:var(--text);border:none} .btn.danger{background:var(--danger)} .btn:active{transform:translateY(1px)}
+  .kpi{display:inline-block;padding:4px 8px;border-radius:999px;background:var(--accent-weak);color:var(--accent);font-weight:700;font-size:12px}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);border:var(--border);padding:16px}
+  .grid{display:grid;gap:var(--gap)} .grid.cols-4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  label{font-size:14px;color:var(--muted);display:block;margin-bottom:6px}
+  input[type="number"],input[type="text"]{width:100%;padding:12px;font-size:16px;border-radius:12px;border:var(--border);background:var(--card);color:var(--text)}
+  .tiles{display:grid;gap:var(--gap);grid-template-columns:repeat(auto-fit,minmax(220px,1fr))} .tile{border:var(--border);border-radius:var(--radius);overflow:hidden;background:var(--card);box-shadow:var(--shadow)}
+  .swatch{height:100px;width:100%} .meta{padding:12px} .meta .title{font-weight:800} .meta .sub{color:var(--muted);font-size:12px}
+  .note{font-size:13px;color:var(--muted)} .error{color:#b91c1c;background:#fee2e2;border:1px solid #fecaca;padding:10px;border-radius:10px;display:none}
+  [data-theme="dark"] .error{color:#fecaca;background:#4b1111;border-color:#7f1d1d}
+  .allcolors{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))} .smalltile{border:var(--border);border-radius:14px;overflow:hidden;background:var(--card);box-shadow:var(--shadow);position:relative}
+  .smalltile .swatch{height:72px} .smalltile .meta{padding:10px 12px 12px}
+  .fav{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:var(--border);background:rgba(255,255,255,.85);backdrop-filter:blur(4px);cursor:pointer}
+  [data-theme="dark"] .fav{background:rgba(0,0,0,.35)} .fav span{font-size:20px}
+  .editor{display:none} .editor .table{width:100%;border-collapse:collapse} .editor th,.editor td{border-bottom:var(--border);padding:8px;text-align:left}
+  .editor thead th{font-size:12px;color:var(--muted);font-weight:700} .editor .row-actions{display:flex;gap:8px}
+  .editor-toolbar{display:flex;gap:10px;align-items:center;justify-content:flex-start;flex-wrap:wrap;margin-top:8px} .warn{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="toolbar">
+    <h1>🎨 Farbmixer – Edit (PWA)</h1>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button id="editToggle" class="btn secondary" type="button">🎛️ Farbtabelle bearbeiten</button>
+      <button id="darkBtn" class="toggle-dark" type="button"><span class="ico">🌙</span><span id="darkLabel">Dark Mode</span></button>
+    </div>
+  </div>
+
+  <div id="err" class="error">Es ist ein Fehler aufgetreten. Bitte Eingaben prüfen.</div>
+
+  <div class="card">
+    <div class="grid cols-4">
+      <div><label for="rIn">Ziel R</label><input id="rIn" type="number" inputmode="numeric" min="0" max="255" value="230" /></div>
+      <div><label for="gIn">Ziel G</label><input id="gIn" type="number" inputmode="numeric" min="0" max="255" value="180" /></div>
+      <div><label for="bIn">Ziel B</label><input id="bIn" type="number" inputmode="numeric" min="0" max="255" value="120" /></div>
+      <div style="display:flex;align-items:flex-end"><button class="btn" id="runBtn" type="button">🔍 Beste Mischung (nur Favoriten)</button></div>
+    </div>
+    <div class="note" style="margin-top:8px">Werte 0–255. Mischung erfolgt linear im RGB. Es werden nur ⭐-Favoriten berücksichtigt.</div>
+  </div>
+
+  <div class="card"><div class="tiles" id="resultTiles"></div></div>
+
+  <div class="card">
+    <div class="note">Verfügbare Farben (⭐ = Favorit, wird in Berechnung einbezogen)</div>
+    <div class="allcolors" id="allColors"></div>
+  </div>
+
+  <div id="editorCard" class="card editor">
+    <div class="note">Bearbeite hier die Farbtabelle. Änderungen werden erst mit <strong>„Änderungen speichern“</strong> übernommen.</div>
+    <div class="warn" style="margin:6px 0 12px">Hinweis: Farbnummern müssen eindeutig sein. RGB jeweils 0–255.</div>
+    <div style="overflow:auto">
+      <table class="table">
+        <thead><tr>
+          <th style="min-width:180px">Name</th>
+          <th style="min-width:100px">Nummer</th>
+          <th style="min-width:90px">R</th>
+          <th style="min-width:90px">G</th>
+          <th style="min-width:90px">B</th>
+          <th style="min-width:220px">Label (optional)</th>
+          <th style="width:120px">Vorschau</th>
+          <th style="width:120px">Aktion</th>
+        </tr></thead>
+        <tbody id="editorBody"></tbody>
+      </table>
+    </div>
+    <div class="editor-toolbar">
+      <button id="addRowBtn" class="btn ghost" type="button">➕ Neue Farbe</button>
+      <button id="saveChangesBtn" class="btn" type="button">💾 Änderungen speichern</button>
+      <button id="resetDefaultsBtn" class="btn danger" type="button">↩️ Standard wiederherstellen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const DEFAULT_COLORS=[
+    {name:"Ultramarin",number:"101",label:"PB29 Ultramarin",R:25,G:40,B:150},
+    {name:"Kadmiumgelb",number:"202",label:"PY35 Kadmiumgelb",R:240,G:200,B:50},
+    {name:"Permanentrot",number:"303",label:"PR254 Permanentrot",R:200,G:40,B:60},
+    {name:"Phthalogrün",number:"404",label:"PG7 Phthalogrün",R:20,G:120,B:80},
+    {name:"Paynesgrau",number:"505",label:"PBk6 Paynesgrau",R:60,G:70,B:80},
+    {name:"Kobalttürkis",number:"606",label:"PG50 Kobalttürkis",R:70,G:150,B:160},
+    {name:"Indischgelb",number:"707",label:"PY110 Indischgelb",R:230,G:180,B:60},
+    {name:"Magenta",number:"808",label:"PR122 Magenta",R:210,G:30,B:130},
+    {name:"Siena gebrannt",number:"909",label:"PBr7 Siena gebrannt",R:140,G:70,B:50},
+    {name:"Umbra natur",number:"910",label:"PBr7 Umbra natur",R:110,G:80,B:60},
+    {name:"Titanweiß",number:"001",label:"PW6 Titanweiß",R:245,G:245,B:245},
+    {name:"Elfenbeinschwarz",number:"002",label:"PBk9 Elfenbeinschwarz",R:20,G:20,B:20},
+    {name:"Umbra gebrannt",number:"668",label:"Umbra gebrannt",R:58,G:42,B:36},
+    {name:"Perylenviolett",number:"371",label:"Perylenviolett",R:79,G:45,B:75},
+    {name:"Krapp Lack (Karmin)",number:"353",label:"Krapp Lack (Karmin)",R:157,G:10,B:47},
+    {name:"Zinnoberrot",number:"349",label:"Zinnoberrot",R:209,G:31,B:31},
+    {name:"Ocker",number:"655",label:"Ocker",R:185,G:122,B:48},
+    {name:"Lasur Siena",number:"653",label:"Lasur Siena",R:135,G:74,B:41},
+    {name:"Warmes Gelb",number:"220",label:"Warmes Gelb",R:226,G:168,B:0},
+    {name:"Zitronengelb",number:"215",label:"Zitronengelb",R:217,G:215,B:41},
+    {name:"Paynesgrau",number:"780",label:"Paynesgrau (var.)",R:44,G:62,B:79},
+    {name:"Ultramarin Dunkel",number:"494",label:"Ultramarin Dunkel",R:26,G:35,B:126},
+    {name:"Preußischblau",number:"492",label:"Preußischblau",R:0,G:49,B:83},
+    {name:"Coelinblau",number:"481",label:"Coelinblau",R:44,G:127,B:163}
+  ];
+  const LS_KEY_PALETTE="farbmixer_palette_v1";
+  const LS_KEY_FAVS="farbmixer_favs_v1";
+  const LS_KEY_THEME="farbmixer_theme_v1";
+
+  const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+  const rgbCss=c=>`rgb(${c.R}, ${c.G}, ${c.B})`;
+  const mixRGB=(c1,c2,p1)=>{const p2=1-p1;return{R:Math.round(c1.R*p1+c2.R*p2),G:Math.round(c1.G*p1+c2.G*p2),B:Math.round(c1.B*p1+c2.B*p2)}};
+  const dist2=(a,b)=>{const dR=a.R-b.R,dG=a.G-b.G,dB=a.B-b.B;return dR*dR+dG*dG+dB*dB};
+
+  function loadJSON(key){try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):null}catch(e){return null}}
+  function saveJSON(key,val){try{localStorage.setItem(key,JSON.stringify(val))}catch(e){}}
+
+  function getPalette(){return loadJSON(LS_KEY_PALETTE)||DEFAULT_COLORS.slice()}
+  function savePalette(p){saveJSON(LS_KEY_PALETTE,p)}
+  function resetPalette(){saveJSON(LS_KEY_PALETTE,DEFAULT_COLORS); const favs=getFavMap(DEFAULT_COLORS); saveFavs(favs)}
+
+  function loadFavs(){try{const raw=localStorage.getItem(LS_KEY_FAVS);if(!raw)return null;const o=JSON.parse(raw);return o&&typeof o==="object"?o:null}catch(e){return null}}
+  function saveFavs(m){try{localStorage.setItem(LS_KEY_FAVS,JSON.stringify(m))}catch(e){}}
+  function getFavMap(cols){const s=loadFavs();if(s)return s;const m={};cols.forEach(c=>m[c.number]=true);return m}
+
+  function applyTheme(theme){document.body.setAttribute("data-theme",theme); const label=document.getElementById("darkLabel"); const btn=document.getElementById("darkBtn"); if(label) label.textContent=theme==="dark"?"Light Mode":"Dark Mode"; if(btn) btn.firstElementChild.textContent=theme==="dark"?"☀️":"🌙"}
+  function loadTheme(){return loadJSON(LS_KEY_THEME)||"dark"} function saveTheme(t){saveJSON(LS_KEY_THEME,t)}
+
+  function renderAllColors(colors,favMap){
+    const host=document.getElementById("allColors"); host.innerHTML="";
+    colors.forEach(col=>{
+      const tile=document.createElement("div"); tile.className="smalltile";
+      const sw=document.createElement("div"); sw.className="swatch"; sw.style.background=rgbCss(col);
+      const fav=document.createElement("button"); fav.className="fav"; fav.title="Als Favorit ein-/ausschalten";
+      const on=!!favMap[col.number]; fav.innerHTML=`<span>${on?"⭐":"☆"}</span>`;
+      fav.addEventListener("click",()=>{const now=!favMap[col.number]; favMap[col.number]=now; saveFavs(favMap); fav.innerHTML=`<span>${now?"⭐":"☆"}</span>`;});
+      const meta=document.createElement("div"); meta.className="meta";
+      meta.innerHTML=`<div class="title">${col.name||"(ohne Name)"} <span class="sub">#${col.number||"—"}</span></div><div class="sub">${col.label||""}</div><div class="sub">RGB ${col.R}, ${col.G}, ${col.B}</div>`;
+      tile.appendChild(sw); tile.appendChild(fav); tile.appendChild(meta); host.appendChild(tile);
+    });
+  }
+
+  function renderResult(best,target,cols){
+    const host=document.getElementById("resultTiles"); host.innerHTML="";
+    if(!best){host.innerHTML='<div class="note">Kein Ergebnis.</div>'; return;}
+    const a=cols[best.i], b=cols[best.j];
+    const tiles=[
+      {title:"Farbe 1", sub:`${a.name} <span class="sub">#${a.number}</span>`, label:a.label, color:a, extra:`<span class="kpi">Anteil: ${best.p1}%</span>`},
+      {title:"Farbe 2", sub:`${b.name} <span class="sub">#${b.number}</span>`, label:b.label, color:b, extra:`<span class="kpi">Anteil: ${best.p2}%</span>`},
+      {title:"Mischung", sub:`RGB ${best.mix.R}, ${best.mix.G}, ${best.mix.B}`, label:"Ergebnisfarbfeld", color:best.mix, extra:`<span class="kpi">Abstand: ${Math.sqrt(best.d2).toFixed(1)}</span>`},
+      {title:"Ziel", sub:`RGB ${target.R}, ${target.G}, ${target.B}`, label:"Ziel-Farbwert", color:target, extra:""}
+    ];
+    tiles.forEach(t=>{
+      const el=document.createElement("div"); el.className="tile";
+      const sw=document.createElement("div"); sw.className="swatch"; sw.style.background=rgbCss(t.color);
+      const meta=document.createElement("div"); meta.className="meta"; meta.innerHTML=`<div class="title">${t.title}</div><div class="sub">${t.sub}</div><div class="sub">${t.label||""}</div><div style="margin-top:8px">${t.extra}</div>`;
+      el.appendChild(sw); el.appendChild(meta); host.appendChild(el);
+    });
+  }
+
+  function findBestTwoMix(target,colors){
+    let best=null;
+    for(let i=0;i<colors.length;i++){
+      for(let j=i+1;j<colors.length;j++){
+        const c1=colors[i], c2=colors[j];
+        for(let p=0;p<=100;p++){
+          const m={R:Math.round(c1.R*p/100+c2.R*(1-p/100)),G:Math.round(c1.G*p/100+c2.G*(1-p/100)),B:Math.round(c1.B*p/100+c2.B*(1-p/100))};
+          const d2=(m.R-target.R)**2+(m.G-target.G)**2+(m.B-target.B)**2;
+          if(!best||d2<best.d2){best={i,j,p1:p,p2:100-p,mix:m,d2}}
+        }
+      }
+    }
+    return best;
+  }
+
+  function showError(msg){const e=document.getElementById("err"); e.textContent=msg; e.style.display="block"}
+  function hideError(){const e=document.getElementById("err"); e.style.display="none"}
+
+  function run(){
+    hideError();
+    let r=parseInt(document.getElementById("rIn").value,10);
+    let g=parseInt(document.getElementById("gIn").value,10);
+    let b=parseInt(document.getElementById("bIn").value,10);
+    if(Number.isNaN(r)||Number.isNaN(g)||Number.isNaN(b)){showError("Bitte gültige Zahlen (0–255) eingeben.");return}
+    r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
+    const palette=getPalette(); const favMap=getFavMap(palette); const active=palette.filter(c=>!!favMap[c.number]);
+    if(active.length<2){showError("Bitte mindestens zwei ⭐ Favoriten aktivieren, damit gemischt werden kann.");return}
+    const target={R:r,G:g,B:b}; const best=findBestTwoMix(target,active); renderResult(best,target,active);
+  }
+
+  function renderEditorRows(palette){
+    const body=document.getElementById("editorBody"); body.innerHTML="";
+    palette.forEach((c,idx)=>{
+      const tr=document.createElement("tr");
+      const mk=(type,val)=>{const i=document.createElement("input"); i.type=type; i.value=val??""; if(type==="number"){i.min="0";i.max="255"} return i};
+      const tdName=document.createElement("td"); const inpName=mk("text",c.name); tdName.appendChild(inpName);
+      const tdNum=document.createElement("td"); const inpNum=mk("text",c.number); tdNum.appendChild(inpNum);
+      const tdR=document.createElement("td"); const inpR=mk("number",c.R); tdR.appendChild(inpR);
+      const tdG=document.createElement("td"); const inpG=mk("number",c.G); tdG.appendChild(inpG);
+      const tdB=document.createElement("td"); const inpB=mk("number",c.B); tdB.appendChild(inpB);
+      const tdLabel=document.createElement("td"); const inpLabel=mk("text",c.label||""); tdLabel.appendChild(inpLabel);
+      const tdPreview=document.createElement("td"); const box=document.createElement("div"); box.style.height="34px"; box.style.borderRadius="8px"; box.style.border="var(--border)"; box.style.boxShadow="var(--shadow)"; box.style.background=rgbCss(c); tdPreview.appendChild(box);
+      const tdAct=document.createElement("td"); const del=document.createElement("button"); del.className="btn secondary"; del.textContent="🗑️ Löschen"; del.addEventListener("click",()=>{palette.splice(idx,1); renderEditorRows(palette)}); tdAct.appendChild(del);
+      [inpR,inpG,inpB].forEach(inp=>inp.addEventListener("input",()=>{
+        const r=Math.max(0,Math.min(255,parseInt(inpR.value||"0",10))); const g=Math.max(0,Math.min(255,parseInt(inpG.value||"0",10))); const b=Math.max(0,Math.min(255,parseInt(inpB.value||"0",10)));
+        box.style.background=`rgb(${r}, ${g}, ${b})`;
+      }));
+      tr.appendChild(tdName); tr.appendChild(tdNum); tr.appendChild(tdR); tr.appendChild(tdG); tr.appendChild(tdB); tr.appendChild(tdLabel); tr.appendChild(tdPreview); tr.appendChild(tdAct);
+      body.appendChild(tr);
+    });
+  }
+
+  function readEditorRows(){
+    const rows=[...document.querySelectorAll("#editorBody tr")]; const palette=[];
+    for(const tr of rows){
+      const [nameEl,numEl,rEl,gEl,bEl,labelEl]=tr.querySelectorAll("input");
+      const name=nameEl.value.trim(), number=numEl.value.trim(), R=Math.max(0,Math.min(255,parseInt(rEl.value||"0",10))), G=Math.max(0,Math.min(255,parseInt(gEl.value||"0",10))), B=Math.max(0,Math.min(255,parseInt(bEl.value||"0",10))), label=(labelEl.value||"").trim();
+      if(!number){alert("Jede Farbe benötigt eine eindeutige Nummer."); return null;}
+      palette.push({name,number,R,G,B,label});
+    }
+    const nums=palette.map(c=>c.number); const dups=nums.filter((n,i)=>nums.indexOf(n)!==i);
+    if(dups.length){alert("Farbnummern müssen eindeutig sein. Doppelt: "+[...new Set(dups)].join(", ")); return null;}
+    return palette;
+  }
+
+  function getPalette(){try{const raw=localStorage.getItem(LS_KEY_PALETTE);return raw?JSON.parse(raw):DEFAULT_COLORS.slice()}catch(e){return DEFAULT_COLORS.slice()}}
+  function savePalette(p){try{localStorage.setItem(LS_KEY_PALETTE,JSON.stringify(p))}catch(e){}}
+  function resetPalette(){try{localStorage.setItem(LS_KEY_PALETTE,JSON.stringify(DEFAULT_COLORS))}catch(e){} const favs=getFavMap(DEFAULT_COLORS); saveFavs(favs)}
+
+  function loadFavs(){try{const raw=localStorage.getItem(LS_KEY_FAVS); if(!raw) return null; const o=JSON.parse(raw); return o&&typeof o==="object"?o:null}catch(e){return null}}
+  function saveFavs(m){try{localStorage.setItem(LS_KEY_FAVS,JSON.stringify(m))}catch(e){}}
+  function getFavMap(cols){const s=loadFavs(); if(s) return s; const m={}; cols.forEach(c=>m[c.number]=true); return m}
+
+  document.addEventListener("DOMContentLoaded",()=>{
+    const theme=(loadTheme&&loadTheme())||"dark"; document.body.setAttribute("data-theme",theme);
+    const label=document.getElementById("darkLabel"); const btn=document.getElementById("darkBtn");
+    if(label) label.textContent=theme==="dark"?"Light Mode":"Dark Mode"; if(btn) btn.firstElementChild.textContent=theme==="dark"?"☀️":"🌙";
+    document.getElementById("darkBtn").addEventListener("click",()=>{
+      const cur=document.body.getAttribute("data-theme")||"dark"; const next=cur==="dark"?"light":"dark"; document.body.setAttribute("data-theme",next);
+      try{localStorage.setItem(LS_KEY_THEME,JSON.stringify(next))}catch(e){}
+      if(label) label.textContent=next==="dark"?"Light Mode":"Dark Mode"; if(btn) btn.firstElementChild.textContent=next==="dark"?"☀️":"🌙";
+    });
+
+    const palette=getPalette(); const fav=getFavMap(palette)||{};
+    if(Object.keys(fav).length===0){palette.forEach(c=>fav[c.number]=true); saveFavs(fav);}
+    renderAllColors(palette,fav);
+    document.getElementById("runBtn").addEventListener("click",run);
+
+    const editorCard=document.getElementById("editorCard"); const editToggle=document.getElementById("editToggle");
+    editToggle.addEventListener("click",()=>{const open=editorCard.style.display==="block"; editorCard.style.display=open?"none":"block"; if(!open){renderEditorRows(getPalette())}});
+    document.getElementById("addRowBtn").addEventListener("click",()=>{const pal=getPalette(); pal.push({name:"",number:"",R:128,G:128,B:128,label:""}); renderEditorRows(pal)});
+    document.getElementById("saveChangesBtn").addEventListener("click",()=>{
+      const newPal=readEditorRows(); if(!newPal)return;
+      savePalette(newPal);
+      const favMap=getFavMap(newPal)||{}; const cleaned={}; newPal.forEach(c=>{cleaned[c.number]=favMap[c.number]??true}); saveFavs(cleaned);
+      renderAllColors(newPal,cleaned); run(); alert("Änderungen gespeichert.");
+    });
+    document.getElementById("resetDefaultsBtn").addEventListener("click",()=>{
+      if(!confirm("Standardpalette wiederherstellen? Eigene Änderungen gehen verloren."))return;
+      resetPalette(); renderEditorRows(getPalette()); const pal=getPalette(); const favMap=getFavMap(pal)||{}; if(Object.keys(favMap).length===0){pal.forEach(c=>favMap[c.number]=true); saveFavs(favMap);} renderAllColors(pal,favMap); run(); alert("Standardpalette wiederhergestellt.");
+    });
+
+    if('serviceWorker' in navigator){ navigator.serviceWorker.register('./service-worker.js').catch(()=>{}); }
+    run();
+  });
+})();
+</script>
+</body></html>
